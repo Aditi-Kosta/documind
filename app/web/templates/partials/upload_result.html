@@ -1,0 +1,19 @@
+{% if notices %}
+<div class="notices">
+  {% for notice in notices %}
+    {% if notice.kind == 'ok' %}
+      <div class="notice ok">
+        {{ notice.text }}
+        <a href="/documents/{{ notice.doc_id }}">view</a>
+      </div>
+    {% elif notice.kind == 'duplicate' %}
+      <div class="notice warn">
+        {{ notice.text }}
+        <a href="/documents/{{ notice.doc_id }}">open existing</a>
+      </div>
+    {% else %}
+      <div class="notice error">{{ notice.text }}</div>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}

@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+data/
+logs/
+samples/*.pdf
+samples/*.docx
+samples/*.md
+*.log

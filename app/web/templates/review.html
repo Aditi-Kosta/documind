@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block content %}
+<p class="breadcrumb"><a href="/">← Library</a></p>
+
+<header class="page-head">
+  <div>
+    <h1>Review queue</h1>
+    <p class="muted">
+      {% if documents %}
+        {{ documents | length }} document{{ '' if documents | length == 1 else 's' }} need attention.
+        Fix the category or title and accept, or reprocess/delete.
+      {% else %}
+        Nothing to review.
+      {% endif %}
+    </p>
+  </div>
+</header>
+
+{% if not documents %}
+  <div class="panel empty">
+    <p>Every processed document is ready.</p>
+    <p class="muted small">New uploads land here automatically when the pipeline is unsure.</p>
+  </div>
+{% endif %}
+
+{% for doc in documents %}
+<section class="panel review-card">
+  <div class="review-head">
+    <div>
+      <a class="doc-title" href="/documents/{{ doc.id }}">{{ doc.title or doc.original_filename }}</a>
+      <span class="muted small">
+        {{ doc.current_filename or doc.original_filename }}
+        · uploaded {{ doc.uploaded_at | shortdate }}
+        {% if doc.page_count %}· {{ doc.page_count }} page{{ '' if doc.page_count == 1 else 's' }}{% endif %}
+      </span>
+    </div>
+    <div class="status-row">
+      {% if doc.status == 'failed' %}
+        <span class="pill bad">failed</span>
+      {% else %}
+        <span class="pill warn">needs review</span>
+      {% endif %}
+      {% if doc.category %}
+        <span class="chip">{{ doc.category }}{% if doc.subcategory and doc.subcategory != 'Other' %} / {{ doc.subcategory }}{% endif %}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if doc.error %}
+    <div class="notice error"><strong>Error:</strong> {{ doc.error }}</div>
+  {% endif %}
+  {% if doc.review_reason %}
+    <div class="notice warn"><strong>Why:</strong> {{ doc.review_reason }}</div>
+  {% endif %}
+
+  <p class="answer-text">{{ doc.summary or 'No summary yet.' }}</p>
+
+  {% if doc.status != 'failed' %}
+  <form class="refile-form" method="post" action="/documents/{{ doc.id }}/refile?next=/review">
+    <label>Category
+      <select name="target">
+        {% for target in targets %}
+          <option value="{{ target }}" {{ 'selected' if target == doc.target else '' }}>{{ target | replace('/', ' / ') }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Title
+      <input type="text" name="title" value="{{ doc.title or '' }}" maxlength="120">
+    </label>
+    <button class="button primary" type="submit">Save &amp; accept</button>
+  </form>
+  {% endif %}
+
+  <div class="actions inline">
+    <a class="button ghost" href="/documents/{{ doc.id }}">Open</a>
+    {% if doc.status != 'failed' %}
+      <form method="post" action="/documents/{{ doc.id }}/accept?next=/review">
+        <button class="button" type="submit">Accept as-is</button>
+      </form>
+    {% endif %}
+    <form method="post" action="/documents/{{ doc.id }}/retry?next=/review">
+      <button class="button ghost" type="submit">Reprocess</button>
+    </form>
+    <form method="post" action="/documents/{{ doc.id }}/delete?next=/review"
+          onsubmit="return confirm('Move this document to the trash?');">
+      <button class="button ghost danger" type="submit">Delete</button>
+    </form>
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

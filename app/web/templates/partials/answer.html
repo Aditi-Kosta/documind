@@ -1,0 +1,16 @@
+{% from "partials/_macros.html" import citation_list, confidence_badge %}
+
+<div class="msg user">
+  <div class="bubble">{{ question }}</div>
+</div>
+
+<div class="msg assistant">
+  <div class="bubble">
+    <p class="answer-text">{{ result.answer }}</p>
+    {% if result.missing_info %}
+      <p class="muted small">{{ result.missing_info }}</p>
+    {% endif %}
+    {{ citation_list(result.citations) }}
+    {{ confidence_badge(result) }}
+  </div>
+</div>

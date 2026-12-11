@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Library</h1>
+    <p class="muted">
+      {{ counts.total }} document{{ '' if counts.total == 1 else 's' }}
+      {% if counts.ready %}· {{ counts.ready }} ready{% endif %}
+      {% if counts.needs_review %}· {{ counts.needs_review }} need review{% endif %}
+      {% if counts.failed %}· {{ counts.failed }} failed{% endif %}
+    </p>
+  </div>
+  {% set rc = review_count() %}
+  {% if rc %}
+    <a class="button ghost" href="/review">Review queue · {{ rc }}</a>
+  {% endif %}
+</header>
+
+<section class="uploader" id="upload">
+  <form id="upload-form"
+        hx-post="/upload"
+        hx-encoding="multipart/form-data"
+        hx-target="#upload-result"
+        hx-swap="innerHTML"
+        hx-indicator="#upload-busy">
+    <label class="dropzone" id="dropzone" for="file-input">
+      <input id="file-input" type="file" name="files" multiple
+             accept=".pdf,.docx,.pptx,.txt,.md,.markdown,.csv,.json,.log,.py,.js,.ts,.tsx,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sh,.ps1,.sql,.html,.css,.yaml,.yml,.toml,.ini,image/*">
+      <span class="dropzone-icon">⇪</span>
+      <span class="dropzone-title">Drop documents here or click to choose</span>
+      <span class="muted small">PDF · DOCX · PPTX · TXT · MD · images · source code (scans are OCR'd)</span>
+    </label>
+    <div class="upload-actions">
+      <button type="submit" class="button primary">Upload</button>
+      <span id="upload-busy" class="htmx-indicator muted small">uploading…</span>
+    </div>
+  </form>
+  <div id="upload-result"></div>
+</section>
+
+<form class="filters"
+      hx-get="/documents/rows"
+      hx-target="#rows"
+      hx-swap="outerHTML"
+      hx-trigger="submit, keyup changed delay:350ms from:input[name='q'], change from:select">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search titles, summaries, metadata…" autocomplete="off">
+  <select name="category">
+    <option value="">All categories</option>
+    {% for item in categories %}
+      <option value="{{ item }}" {{ 'selected' if item == category else '' }}>{{ item }}</option>
+    {% endfor %}
+  </select>
+  <select name="status">
+    <option value="">Any status</option>
+    {% for item in ['ready', 'needs_review', 'failed'] %}
+      <option value="{{ item }}" {{ 'selected' if item == status else '' }}>{{ item | replace('_', ' ') }}</option>
+    {% endfor %}
+  </select>
+</form>
+
+{% include "partials/doc_rows.html" %}
+{% endblock %}

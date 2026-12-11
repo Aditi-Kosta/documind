@@ -1,0 +1,24 @@
+# Local pipeline configuration (sample)
+
+llm:
+  model: qwen3.5:4b
+  num_ctx: 8192
+  think: false
+  keep_alive: 30m
+
+embeddings:
+  model: nomic-embed-text
+  dimensions: 768
+  num_gpu: 0
+
+retrieval:
+  chunk_tokens: 800
+  chunk_overlap: 120
+  candidate_k: 30
+  rrf_k: 60
+  vector_relative_floor: 0.88
+
+vault:
+  root: data/vault
+  staging: data/staging
+  trash: data/trash

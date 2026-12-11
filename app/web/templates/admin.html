@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>System</h1>
+    <p class="muted">Everything runs locally. Nothing leaves this machine.</p>
+  </div>
+</header>
+
+<div class="grid three">
+  <section class="panel">
+    <h2>Model</h2>
+    <dl class="details">
+      <dt>Ollama</dt>
+      <dd>{% if health.reachable %}<span class="pill ok">reachable</span>{% else %}<span class="pill bad">offline</span>{% endif %}</dd>
+      <dt>Chat model</dt>
+      <dd>{{ settings.llm_model }} {% if health.llm_ready %}<span class="pill ok small">ready</span>{% else %}<span class="pill warn small">missing</span>{% endif %}</dd>
+      <dt>Embeddings</dt>
+      <dd>{{ settings.embed_model }} {% if health.embed_ready %}<span class="pill ok small">ready</span>{% else %}<span class="pill warn small">missing</span>{% endif %}</dd>
+      <dt>Context</dt><dd>{{ settings.llm_num_ctx }} tokens</dd>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <h2>Documents</h2>
+    <dl class="details">
+      <dt>Total</dt><dd>{{ counts.total }}</dd>
+      <dt>Ready</dt><dd>{{ counts.ready or 0 }}</dd>
+      <dt>Needs review</dt><dd>{{ counts.needs_review or 0 }}</dd>
+      <dt>Failed</dt><dd>{{ counts.failed or 0 }}</dd>
+      <dt>Queued jobs</dt><dd>{{ pending_jobs }}</dd>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <h2>Machine</h2>
+    <dl class="details">
+      <dt>Tesseract</dt>
+      <dd>{% if ocr_cmd %}<span class="pill ok small">installed</span>{% else %}<span class="pill warn small">not found</span>{% endif %}</dd>
+      <dt>Vault</dt><dd class="path">{{ settings.vault_path }}</dd>
+      <dt>Database</dt><dd class="path">{{ settings.db_path }}</dd>
+      <dt>Upload limit</dt><dd>{{ settings.max_upload_mb }} MB</dd>
+      <dt>Chunk size</dt><dd>{{ settings.chunk_tokens }} tokens</dd>
+    </dl>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Maintenance</h2>
+    <div class="actions inline">
+      <form hx-post="/admin/reindex">
+        <button class="button ghost" type="submit">Rebuild search index</button>
+      </form>
+      <button class="button ghost" hx-post="/admin/integrity" hx-target="#integrity" hx-swap="innerHTML"
+              hx-indicator="#integrity-busy">Check vault integrity</button>
+      <span id="integrity-busy" class="htmx-indicator muted small">hashing files…</span>
+    </div>
+  </div>
+  <div id="integrity"></div>
+</section>
+
+<div class="grid two">
+  <section class="panel">
+    <h2>Recent jobs</h2>
+    {% if jobs %}
+    <table class="doc-table compact">
+      <thead><tr><th>Kind</th><th>Status</th><th>Attempts</th><th>When</th></tr></thead>
+      <tbody>
+        {% for job in jobs %}
+        <tr>
+          <td>{{ job.kind }}</td>
+          <td>
+            {% if job.status == 'done' %}<span class="pill ok">done</span>
+            {% elif job.status == 'failed' %}<span class="pill bad">failed</span>
+            {% elif job.status == 'processing' %}<span class="pill processing">processing</span>
+            {% else %}<span class="pill">{{ job.status }}</span>{% endif %}
+            {% if job.last_error %}<div class="muted small">{{ job.last_error }}</div>{% endif %}
+          </td>
+          <td>{{ job.attempts }}/{{ job.max_attempts }}</td>
+          <td class="muted small nowrap">{{ job.created_at | shortdate }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">No jobs yet.</p>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Recent file moves</h2>
+    {% if file_ops %}
+    <table class="doc-table compact">
+      <thead><tr><th>Op</th><th>Destination</th><th>When</th></tr></thead>
+      <tbody>
+        {% for op in file_ops %}
+        <tr>
+          <td>{{ op.op }}</td>
+          <td class="muted small">{{ op.dst or op.src or '—' }}</td>
+          <td class="muted small nowrap">{{ op.created_at | shortdate }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">No file operations yet.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

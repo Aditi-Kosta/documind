@@ -1,0 +1,73 @@
+<div id="rows"
+     class="table-wrap"
+     hx-get="{{ poll_url }}"
+     hx-trigger="every 5s, documents-changed from:body"
+     hx-target="this"
+     hx-swap="outerHTML">
+  {% if documents %}
+  <table class="doc-table">
+    <thead>
+      <tr>
+        <th>Document</th>
+        <th>Category</th>
+        <th>Status</th>
+        <th>Uploaded</th>
+        <th>Size</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for doc in documents %}
+      <tr>
+        <td class="doc-cell">
+          <a class="doc-title" href="/documents/{{ doc.id }}">
+            {{ doc.title or doc.original_filename }}
+          </a>
+          <span class="doc-sub muted small">
+            {{ doc.current_filename or doc.original_filename }}
+            {% if doc.page_count %}· {{ doc.page_count }} page{{ '' if doc.page_count == 1 else 's' }}{% endif %}
+            {% if doc.ocr_used %}· OCR{% endif %}
+          </span>
+          {% if doc.needs_review and doc.review_reason %}
+            <span class="review-reason">{{ doc.review_reason }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if doc.category %}
+            <span class="chip">{{ doc.category }}{% if doc.subcategory and doc.subcategory != 'Other' %} / {{ doc.subcategory }}{% endif %}</span>
+          {% else %}<span class="muted">—</span>{% endif %}
+        </td>
+        <td>
+          {% set s = doc.status %}
+          {% if s in ('staged', 'extracting', 'analysing', 'filing', 'indexing') %}
+            <span class="pill processing"><span class="dot"></span>{{ s }}</span>
+          {% elif s == 'ready' %}
+            <span class="pill ok">ready</span>
+          {% elif s == 'needs_review' %}
+            <span class="pill warn">needs review</span>
+          {% elif s == 'failed' %}
+            <span class="pill bad">failed</span>
+          {% else %}
+            <span class="pill">{{ s }}</span>
+          {% endif %}
+        </td>
+        <td class="muted small nowrap">{{ doc.uploaded_at | shortdate }}</td>
+        <td class="muted small nowrap">{{ doc.size_label }}</td>
+        <td class="row-actions">
+          <a class="button ghost small" href="/documents/{{ doc.id }}">Open</a>
+          <button class="button ghost small danger"
+                  hx-post="/documents/{{ doc.id }}/delete"
+                  hx-confirm="Move this document to the trash?"
+                  hx-swap="none">Delete</button>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">
+    <p>No documents match.</p>
+    <p class="muted small">Drop a file above to get started.</p>
+  </div>
+  {% endif %}
+</div>

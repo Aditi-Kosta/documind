@@ -1,0 +1,289 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import citation_list %}
+
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="/">Library</a>
+  <span class="crumb-sep">/</span>
+  {% if document.category %}<span>{{ document.category }}</span>{% endif %}
+  {% if document.subcategory and document.subcategory != 'Other' %}
+    <span class="crumb-sep">/</span><span>{{ document.subcategory }}</span>
+  {% endif %}
+  <span class="crumb-sep">/</span><span class="crumb-current">{{ document.title or document.original_filename }}</span>
+</nav>
+
+<header class="page-head doc-head">
+  <div class="doc-heading">
+    <span class="file-mark {{ viewer.kind }}" aria-hidden="true">
+      {% if viewer.kind == 'pdf' %}PDF{% elif viewer.kind == 'image' %}IMG{% else %}TXT{% endif %}
+    </span>
+    <div>
+      <h1>{{ document.title or document.original_filename }}</h1>
+      <p class="muted">
+        {{ document.current_filename or document.original_filename }}
+        {% if document.page_count %} · {{ document.page_count }} page{{ '' if document.page_count == 1 else 's' }}{% endif %}
+        {% if document.ocr_used %} · OCR{% endif %}
+      </p>
+    </div>
+  </div>
+  <div class="doc-head-actions">
+    {% set s = document.status %}
+    {% if s == 'ready' %}<span class="pill ok">ready</span>
+    {% elif s == 'needs_review' %}<span class="pill warn">needs review</span>
+    {% elif s == 'failed' %}<span class="pill bad">failed</span>
+    {% elif s in ('staged', 'extracting', 'analysing', 'filing', 'indexing') %}<span class="pill processing"><span class="dot"></span>{{ s }}</span>
+    {% else %}<span class="pill">{{ s }}</span>{% endif %}
+  </div>
+</header>
+
+{% if document.error %}
+  <div class="notice error"><strong>Error:</strong> {{ document.error }}</div>
+{% endif %}
+{% if document.review_reason %}
+  <div class="notice warn"><strong>Review:</strong> {{ document.review_reason }}</div>
+{% endif %}
+
+<div class="actions doc-actions">
+  {% if viewer.exists %}
+    <a class="button" href="/documents/{{ document.id }}/file" target="_blank" rel="noopener">Open original</a>
+    <a class="button ghost" href="/documents/{{ document.id }}/file?download=1">Download</a>
+  {% else %}
+    <span class="pill bad">file missing</span>
+  {% endif %}
+  {% if can_undo %}
+    <button class="button ghost" hx-post="/documents/{{ document.id }}/undo"
+            hx-confirm="Move this file back to staging and flag it for review?">Undo filing</button>
+  {% endif %}
+  {% if document.status == 'needs_review' %}
+    <button class="button" hx-post="/documents/{{ document.id }}/accept?next=/documents/{{ document.id }}">Accept as-is</button>
+    <a class="button ghost" href="/review">Review queue</a>
+  {% endif %}
+  <button class="button ghost" hx-post="/documents/{{ document.id }}/retry">Reprocess</button>
+  <button class="button ghost danger" hx-post="/documents/{{ document.id }}/delete"
+          hx-confirm="Move this document to the trash?">Delete</button>
+</div>
+
+<div class="doc-workspace">
+  <section class="viewer-panel" id="source" aria-label="Document preview">
+    <div class="viewer-bar">
+      <div class="viewer-bar-title">
+        <span class="viewer-file">{{ document.current_filename or document.original_filename }}</span>
+        <span class="muted small">{{ viewer.location or 'Extracted text' }}</span>
+      </div>
+      <div class="viewer-bar-meta">
+        {% if viewer.kind == 'pdf' %}<span class="pill small">PDF</span>{% endif %}
+        {% if viewer.quote and viewer.highlighted %}<span class="pill ok small">passage highlighted</span>{% endif %}
+      </div>
+    </div>
+
+    {% if not viewer.exists %}
+      <div class="viewer-empty">
+        <span class="viewer-empty-icon">!</span>
+        <strong>The stored file is missing from disk.</strong>
+        <p class="muted small">The extracted text and metadata are still available, but the preview cannot be rendered.</p>
+      </div>
+    {% elif viewer.kind == 'pdf' %}
+      <div class="pdf-toolbar">
+        <div class="pdf-pager">
+          {% if viewer.prev_href %}
+            <a class="icon-button" href="{{ viewer.prev_href }}" aria-label="Previous page">←</a>
+          {% else %}
+            <span class="icon-button disabled" aria-hidden="true">←</span>
+          {% endif %}
+          <form class="page-jump" method="get" action="/documents/{{ document.id }}">
+            <label class="sr-only" for="page-jump">Go to page</label>
+            <input id="page-jump" type="number" name="page" min="1" max="{{ viewer.page_count }}" value="{{ viewer.page_no }}" inputmode="numeric">
+            <span class="muted small">/ {{ viewer.page_count }}</span>
+          </form>
+          {% if viewer.next_href %}
+            <a class="icon-button" href="{{ viewer.next_href }}" aria-label="Next page">→</a>
+          {% else %}
+            <span class="icon-button disabled" aria-hidden="true">→</span>
+          {% endif %}
+        </div>
+        <div class="zoom-controls" aria-label="Zoom">
+          <button class="icon-button" type="button" data-pdf-zoom="out" aria-label="Zoom out">−</button>
+          <span class="zoom-label" data-pdf-zoom-label>100%</span>
+          <button class="icon-button" type="button" data-pdf-zoom="in" aria-label="Zoom in">+</button>
+          <button class="icon-button reset" type="button" data-pdf-zoom="reset" aria-label="Reset zoom">Fit</button>
+        </div>
+      </div>
+
+      <div class="pdf-canvas" data-pdf-viewer>
+        <div class="pdf-page" data-pdf-page>
+          <img src="{{ viewer.page_url }}"
+               alt="{{ document.title or document.original_filename }} — page {{ viewer.page_no }}"
+               data-pdf-image>
+          {% for box in viewer.highlights %}
+            <span class="pdf-highlight" style="left: {{ box.x }}%; top: {{ box.y }}%; width: {{ box.w }}%; height: {{ box.h }}%"></span>
+          {% endfor %}
+        </div>
+        <div class="pdf-loading" data-pdf-loading><span class="spinner"></span> rendering page…</div>
+      </div>
+
+      {% if viewer.quote and not viewer.highlighted %}
+        <div class="viewer-footnote">
+          This passage was taken from the OCR text, which is not part of the PDF's
+          selectable text layer, so it cannot be outlined on the page.
+          {% if viewer.quote_page and viewer.quote_page != viewer.page_no %}
+            <a href="{{ viewer.quote_href }}">Return to the cited page</a>.
+          {% endif %}
+        </div>
+      {% endif %}
+
+    {% elif viewer.kind == 'image' %}
+      <div class="image-stage">
+        <img src="{{ viewer.file_url }}" alt="{{ document.title or document.original_filename }}">
+      </div>
+      {% if viewer.transcript %}
+        <div class="image-transcript">
+          <div class="source-caption">
+            <strong>Extracted text</strong>
+            <span class="muted small">{{ viewer.location }}</span>
+          </div>
+          <div class="source-view">
+            {% for line in viewer.transcript %}
+              <div class="source-line {{ 'is-target' if line.target }} {{ 'has-mark' if line.marked }}">
+                <span class="lt">{{ line.before }}{% if line.match %}<mark>{{ line.match }}</mark>{% endif %}{{ line.after }}</span>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+    {% else %}
+      <div class="source-toolbar">
+        <div>
+          <span class="source-kind">{{ viewer.location }}</span>
+          {% if viewer.numbered %}<span class="muted small">line-numbered source</span>{% else %}<span class="muted small">extracted section</span>{% endif %}
+        </div>
+        {% if viewer.quote and viewer.highlighted %}
+          <span class="pill ok small">quote highlighted</span>
+        {% elif viewer.quote %}
+          <span class="pill warn small">quote not located</span>
+        {% endif %}
+      </div>
+
+      {% if viewer.lines %}
+        <div class="source-view {{ 'numbered' if viewer.numbered else '' }}"
+             data-source-view
+             {% if viewer.target_line is defined and viewer.target_line %}data-target-line="{{ viewer.target_line }}"{% endif %}>
+          {% for line in viewer.lines %}
+            <div class="source-line {{ 'is-target' if line.target }} {{ 'has-mark' if line.marked }}"
+                 {% if line.number %}id="L{{ line.number }}"{% endif %}>
+              {% if viewer.numbered %}<span class="ln" aria-hidden="true">{{ line.number }}</span>{% endif %}
+              <span class="lt">{{ line.before }}{% if line.match %}<mark>{{ line.match }}</mark>{% endif %}{{ line.after }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="viewer-empty">
+          <span class="viewer-empty-icon">∅</span>
+          <strong>No extracted text for this document.</strong>
+          <p class="muted small">It may be a scan that produced no readable text.</p>
+        </div>
+      {% endif %}
+    {% endif %}
+  </section>
+
+  <aside class="doc-rail">
+    {% if viewer.quote %}
+      <section class="rail-card quote-card">
+        <div class="quote-kicker">
+          <span class="quote-glyph">“</span>
+          <span>Cited passage</span>
+          {% if viewer.highlighted %}
+            <span class="pill ok small">highlighted</span>
+          {% endif %}
+        </div>
+        <blockquote>{{ viewer.quote }}</blockquote>
+        <div class="quote-meta">
+          <span>{{ viewer.location }}</span>
+          {% if viewer.quote_page and viewer.quote_page != viewer.page_no %}
+            <a href="{{ viewer.quote_href }}">go to page {{ viewer.quote_page }} →</a>
+          {% endif %}
+        </div>
+        {% if not viewer.highlighted and viewer.kind == 'text' %}
+          <p class="muted small quote-hint">
+            The passage could not be mapped back to the extracted text exactly.
+          </p>
+        {% elif not viewer.transcript_highlighted and viewer.kind == 'image' %}
+          <p class="muted small quote-hint">
+            The passage could not be located exactly in the image transcript.
+          </p>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    <section class="rail-card">
+      <div class="rail-head">
+        <h2>Summary</h2>
+        <span class="pill small">{{ document.doc_type or 'unknown' }}</span>
+      </div>
+      <p class="answer-text">{{ document.summary or 'No summary yet.' }}</p>
+      {% if document.metadata and document.metadata.key_facts %}
+        <h3>Key facts</h3>
+        <ul class="facts">
+          {% for fact in document.metadata.key_facts %}<li>{{ fact }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+    </section>
+
+    <section class="rail-card">
+      <div class="rail-head"><h2>Details</h2></div>
+      <dl class="details compact">
+        <dt>Filed as</dt>
+        <dd>{{ document.category or '—' }}{% if document.subcategory and document.subcategory != 'Other' %} / {{ document.subcategory }}{% endif %}</dd>
+        <dt>Date</dt><dd>{{ document.metadata.document_date or '—' }}</dd>
+        <dt>Issuer</dt><dd>{{ document.metadata.issuer or '—' }}</dd>
+        <dt>Person</dt><dd>{{ document.metadata.person or '—' }}</dd>
+        <dt>Period</dt>
+        <dd>{{ document.metadata.start_date or '—' }}{% if document.metadata.end_date %} → {{ document.metadata.end_date }}{% endif %}</dd>
+        <dt>Size</dt><dd>{{ document.size_label }}</dd>
+        <dt>Uploaded</dt><dd>{{ document.uploaded_at | shortdate }}</dd>
+        <dt>Processed</dt><dd>{{ document.processed_at | shortdate }}</dd>
+        <dt>Model</dt><dd>{{ document.ai_model or '—' }}</dd>
+      </dl>
+    </section>
+
+    {% if viewer.chunks %}
+      <section class="rail-card source-index">
+        <div class="rail-head">
+          <h2>Source sections</h2>
+          <span class="muted small">{{ viewer.chunk_count }}</span>
+        </div>
+        <div class="source-nav">
+          {% for chunk in viewer.chunks %}
+            <a class="source-nav-item {{ 'active' if chunk.active }}"
+               href="{{ chunk.href }}"
+               title="{{ chunk.label }}">
+              <span>{{ chunk.label }}</span>
+              {% if chunk.active %}<span class="source-nav-dot" aria-hidden="true"></span>{% endif %}
+            </a>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  </aside>
+</div>
+
+{% if file_ops %}
+<section class="panel">
+  <h2>File history</h2>
+  <table class="doc-table compact">
+    <thead><tr><th>When</th><th>Operation</th><th>From</th><th>To</th><th>State</th></tr></thead>
+    <tbody>
+      {% for op in file_ops %}
+      <tr>
+        <td class="muted small nowrap">{{ op.created_at | shortdate }}</td>
+        <td>{{ op.op }}</td>
+        <td class="muted small">{{ op.src or '—' }}</td>
+        <td class="muted small">{{ op.dst or '—' }}</td>
+        <td>{% if op.undone_at %}<span class="pill">undone</span>{% else %}<span class="pill ok">{{ op.status }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

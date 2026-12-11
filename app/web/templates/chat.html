@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "partials/_macros.html" import citation_list %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>Ask your library</h1>
+    <p class="muted">Answers come only from your documents, with links to the source.</p>
+  </div>
+  <form hx-post="/chat/clear" hx-confirm="Clear the conversation history?">
+    <button class="button ghost small" type="submit">Clear</button>
+  </form>
+</header>
+
+{% if not health.llm_ready %}
+  <div class="notice warn">
+    The local model <strong>{{ settings.llm_model if settings else 'qwen3.5:4b' }}</strong>
+    is not available in Ollama{% if not health.reachable %} (Ollama is not running){% endif %}.
+    Start Ollama and reload this page.
+  </div>
+{% endif %}
+
+<div id="messages" class="messages">
+  {% for m in history %}
+    {% if m.role == 'user' %}
+      <div class="msg user"><div class="bubble">{{ m.content }}</div></div>
+    {% else %}
+      <div class="msg assistant">
+        <div class="bubble">
+          <p class="answer-text">{{ m.content }}</p>
+          {{ citation_list(m.citations) }}
+        </div>
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="empty">
+      <p>Nothing asked yet.</p>
+      <p class="muted small">Try “When did I complete my Python course?” or “Find my internship offer letter.”</p>
+    </div>
+  {% endfor %}
+</div>
+
+<form class="ask-form"
+      hx-post="/chat"
+      hx-target="#messages"
+      hx-swap="beforeend"
+      hx-indicator="#thinking"
+      hx-on::after-request="this.reset(); setTimeout(() => this.querySelector('input').focus(), 50);">
+  <input type="text" name="question" placeholder="Ask about your documents…" required autocomplete="off" autofocus>
+  <button class="button primary" type="submit">Ask</button>
+  <span id="thinking" class="htmx-indicator muted small">searching your documents…</span>
+</form>
+{% endblock %}

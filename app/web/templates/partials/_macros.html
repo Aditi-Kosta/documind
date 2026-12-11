@@ -1,0 +1,27 @@
+{% macro citation_list(items) %}
+  {% if items %}
+  <div class="citations">
+    {% for c in items %}
+    <a class="citation" href="{{ c.href or citation_href(c) }}">
+      <span class="citation-head">
+        <span class="docname">{{ c.filename or c.title or 'document' }}</span>
+        {% if c.page_no %}<span class="page">p.{{ c.page_no }}</span>
+        {% elif c.line_start %}<span class="page">line {{ c.line_start }}</span>{% endif %}
+        <span class="citation-open">view source ↗</span>
+      </span>
+      <q>{{ c.quote }}</q>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro confidence_badge(result) %}
+  {% if result.lookup %}
+    <span class="pill small">document matches</span>
+  {% elif result.grounded %}
+    <span class="pill ok small">grounded · {{ '%.0f' % (result.confidence * 100) }}%</span>
+  {% else %}
+    <span class="pill warn small">no verified source</span>
+  {% endif %}
+{% endmacro %}

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{{ title or "Documind" }}{% endblock %} · Documind</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("documind-theme");
+        if (saved === "dark" || saved === "light") {
+          document.documentElement.setAttribute("data-theme", saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  {% set path = request.url.path %}
+  <div class="app-shell">
+    <aside class="sidebar" data-sidebar>
+      <div class="sidebar-head">
+        <a class="brand" href="/" aria-label="Documind home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5a1.5 1.5 0 0 1 1-1.5Z"/><path d="M14 3.5V8h4"/><path d="M9 12h5M9 15.5h5"/></svg>
+          </span>
+          <span>
+            <span class="brand-name">Documind</span>
+            <span class="brand-sub">local document vault</span>
+          </span>
+        </a>
+        <button class="sidebar-close icon-button" type="button" data-sidebar-close aria-label="Close navigation">×</button>
+      </div>
+
+      <nav class="side-nav" aria-label="Primary">
+        <a href="/" class="side-link {{ 'active' if path == '/' else '' }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h5l2 2h6A1.5 1.5 0 0 1 20 7.5v11A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5Z"/></svg>
+          <span>Library</span>
+        </a>
+        <a href="/chat" class="side-link {{ 'active' if path.startswith('/chat') else '' }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 12a7.5 7.5 0 0 1-8 7.5 8.6 8.6 0 0 1-3-.55L4.5 20l1.1-3.5A7.2 7.2 0 0 1 4 12a7.5 7.5 0 0 1 8-7.5 7.5 7.5 0 0 1 8 7.5Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" stroke-linecap="round"/></svg>
+          <span>Ask</span>
+        </a>
+        <a href="/review" class="side-link {{ 'active' if path.startswith('/review') else '' }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3.5 20 7v5.5c0 4.4-3.2 7.1-8 8-4.8-.9-8-3.6-8-8V7Z"/><path d="m8.7 12 2.2 2.2 4.4-4.5"/></svg>
+          <span>Review</span>
+          {% set rc = review_count() %}{% if rc %}<span class="nav-badge">{{ rc }}</span>{% endif %}
+        </a>
+        <a href="/admin" class="side-link {{ 'active' if path.startswith('/admin') else '' }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z"/><path d="M19.4 13.5a7.8 7.8 0 0 0 0-3l1.6-1.2-1.8-3.1-1.9.8a8 8 0 0 0-2.6-1.5L14.4 3h-3.6l-.3 2.5a8 8 0 0 0-2.6 1.5l-1.9-.8-1.8 3.1L5.8 10.5a7.8 7.8 0 0 0 0 3l-1.6 1.2 1.8 3.1 1.9-.8a8 8 0 0 0 2.6 1.5l.3 2.5h3.6l.3-2.5a8 8 0 0 0 2.6-1.5l1.9.8 1.8-3.1Z"/></svg>
+          <span>System</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-note">
+        <span class="local-dot" aria-hidden="true"></span>
+        <span>Local only. Nothing leaves this machine.</span>
+      </div>
+      <div class="sidebar-foot">
+        <span class="vault-label">Vault</span>
+        <span class="vault-path" title="{{ settings.vault_path if settings else '' }}">{{ settings.vault_path if settings else 'data/vault' }}</span>
+      </div>
+    </aside>
+
+    <div class="sidebar-scrim" data-sidebar-close hidden></div>
+
+    <div class="app-main">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" type="button" data-sidebar-open aria-label="Open navigation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/></svg>
+        </button>
+
+        <form class="global-search" action="/" method="get" role="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5" stroke-linecap="round"/></svg>
+          <input type="search" name="q" placeholder="Search your library…" value="{{ q if q is defined else '' }}" autocomplete="off" data-global-search aria-label="Search your library">
+          <kbd>Ctrl K</kbd>
+        </form>
+
+        <div class="topbar-actions">
+          <a class="button primary small" href="/#upload">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V5m0 0L8 9m4-4 4 4"/><path d="M5 16v2.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V16" stroke-linecap="round"/></svg>
+            <span>Upload</span>
+          </a>
+          <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Switch theme" title="Switch theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" stroke-linecap="round"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.3 8.3 0 1 0 10.5 10.5Z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="container">
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="footer">
+        <span>Documind · documents stay in your vault</span>
+        <span class="muted">{{ settings.vault_path if settings else '' }}</span>
+      </footer>
+    </div>
+  </div>
+
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
